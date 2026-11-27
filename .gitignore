@@ -1,0 +1,28 @@
+.venv/
+work/
+out/
+inbox/*
+!inbox/.gitkeep
+tools/bin/
+__pycache__/
+app/secret.txt
+inbox/.parts/
+app/claude_token.txt
+.vercel
+.env*
+app/register_secret.txt
+app/vapid_private.pem
+app/pin.txt
+# your media and outputs
+assets/music/
+assets/proof/
+assets/logos/
+# generated / installed
+vercel-app/node_modules/
+vercel-app/index.html
+vercel-app/manifest.webmanifest
+vercel-app/icon.png
+vercel-app/sw.js
+vercel-app/.env.local
+app/vapid_public.txt
+*.log

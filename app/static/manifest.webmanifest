@@ -1,0 +1,8 @@
+{
+  "name": "UGC Editor",
+  "short_name": "UGC Editor",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#0e0e11",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

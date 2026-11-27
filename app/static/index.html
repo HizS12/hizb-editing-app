@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0e11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="UGC Editor">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>UGC Editor</title>
+<style>
+  :root {
+    --bg: #0e0e11; --card: #18181d; --line: #2a2a31; --text: #f4f4f6; --dim: #9a9aa6;
+    --accent: #ff3b5c; --accent-2: #ffd23f; --ok: #3ddc84; --err: #ff6b6b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 32px); }
+  h1 { font-size: 26px; margin: 4px 0 2px; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--dim); margin: 0 0 18px; font-size: 15px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+  .pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    min-height: 150px; border: 2px dashed #3a3a44; border-radius: 16px; cursor: pointer; text-align: center; }
+  .pick b { font-size: 19px; } .pick small { color: var(--dim); }
+  .plus { width: 54px; height: 54px; border-radius: 50%; background: var(--accent); display: grid; place-items: center;
+    font-size: 34px; line-height: 1; color: #fff; font-weight: 300; }
+  input[type=file] { display: none; }
+  .chosen { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .chosen .fn { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chosen .sz { color: var(--dim); font-size: 14px; flex: none; }
+  .label { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: #202027; color: var(--text); border-radius: 999px;
+    padding: 9px 14px; font-size: 15px; }
+  .chip[aria-pressed=true] { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+  textarea { width: 100%; min-height: 76px; resize: vertical; background: #111116; color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; font-size: 16px; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+  .switch { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .switch input { width: 22px; height: 22px; accent-color: var(--accent); }
+  button.primary, a.primary { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px;
+    background: var(--accent); color: #fff; font-size: 17px; font-weight: 700; margin-top: 14px; text-align: center; text-decoration: none; }
+  button.primary:disabled { opacity: .5; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 12px;
+    padding: 11px 14px; font-size: 15px; }
+  .bar { height: 8px; background: #26262e; border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border-radius: 99px; transition: width .4s; }
+  .hint { color: var(--dim); font-size: 13px; margin-top: 8px; }
+  .job-top { display: flex; gap: 12px; align-items: center; }
+  .thumb { width: 54px; height: 96px; border-radius: 10px; background: #26262e center/cover; flex: none;
+    display: grid; place-items: center; }
+  .spin { width: 22px; height: 22px; border: 3px solid #444; border-top-color: var(--accent); border-radius: 50%;
+    animation: s 0.9s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  @keyframes pulse { from { margin-left: 0; } to { margin-left: 70%; } }
+  .job-meta { min-width: 0; flex: 1; }
+  .job-meta .fn { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job-meta .st { color: var(--dim); font-size: 14px; }
+  .st.done { color: var(--ok); } .st.error { color: var(--err); }
+  video { width: 100%; max-height: 70vh; border-radius: 14px; background: #000; margin-top: 12px; display: block; }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .pill { background: #22222a; border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+  .pill b { color: var(--accent-2); }
+  ul.sum { margin: 10px 0 0; padding-left: 20px; color: #d6d6dc; font-size: 15px; }
+  ul.sum li { margin: 3px 0; }
+  .alts { margin-top: 10px; font-size: 14px; color: var(--dim); }
+  .alts b { color: var(--text); font-weight: 600; }
+  .actions { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-top: 12px; }
+  .actions .primary { margin: 0; padding: 13px; font-size: 16px; }
+  .redo { margin-top: 12px; display: none; }
+  .redo.open { display: block; }
+  .empty { text-align: center; color: var(--dim); padding: 18px 0 4px; font-size: 15px; }
+  .err-box { color: var(--err); font-size: 14px; margin-top: 8px; word-break: break-word; }
+  .chip.copy { border-color: var(--accent); color: var(--accent); }
+  .chip.copy[aria-pressed=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .chip.saved::before { content: "📋 "; }
+  .copybox { margin-top: 12px; padding: 12px; border-radius: 14px; background: #1f1f26; border: 1px solid #33333d; }
+  .pick.small { min-height: 74px; border-color: #4a4a55; }
+  .pick.small.chosen-ex { border-style: solid; border-color: var(--ok); }
+  input.text { width: 100%; margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+    background: #111116; color: var(--text); font-size: 16px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 6px; background: #2b2233; color: #e7a9ff; margin-bottom: 4px; }
+  .beats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .beat { background: #22222a; border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+  .beat b { text-transform: uppercase; font-size: 11px; letter-spacing: .05em; color: var(--accent-2); display: block; }
+  .film { margin-top: 10px; font-size: 14px; color: var(--dim); }
+  .film ul { margin: 4px 0 0; padding-left: 20px; }
+  .chat-row { display: flex; gap: 8px; margin-top: 10px; }
+  .chat-row input.text { margin-top: 0; flex: 1; }
+  .chat-row .send { width: auto; margin: 0; padding: 0 18px; font-size: 18px; }
+  .chips.quick .chip { font-size: 14px; padding: 7px 12px; }
+  .tag.ver { background: #1f3326; color: var(--ok); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--text); border: 0; padding: 8px 14px; font-size: 15px; }
+  .seg button[aria-pressed=true] { background: var(--text); color: var(--bg); font-weight: 600; }
+  .setrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+  .setrow > span { font-size: 15px; }
+  select.text { appearance: auto; }
+  .track { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .track input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .track span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track button, .logo-item button.x { background: transparent; border: 0; color: var(--dim); font-size: 16px; }
+  details.card summary { cursor: pointer; list-style: none; }
+  details.card summary::-webkit-details-marker { display: none; }
+  .logo-grid { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  .logo-item { width: 84px; text-align: center; font-size: 12px; color: var(--dim); position: relative; }
+  .logo-item img { width: 72px; height: 72px; border-radius: 16px; display: block; margin: 0 auto 4px; }
+  .logo-item button { position: absolute; top: -6px; right: 0; border: 0; border-radius: 50%; width: 22px; height: 22px;
+    background: #33333d; color: var(--text); font-size: 12px; }
+  .row .switch + .switch { margin-left: 14px; margin-right: auto; }
+  .key { display: none; } .key.show { display: block; }
+  .key input { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: #111116;
+    color: var(--text); font-size: 16px; }
+  .key input.pin { font-size: 30px; letter-spacing: 12px; text-align: center; padding: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>UGC <span>Editor</span></h1>
+  <p class="sub">Pick a clip from your gallery. Your laptop cuts it, captions it and sends it back.</p>
+
+  <section class="card" id="offline" hidden>
+    <b>Your laptop is offline</b>
+    <p class="hint">The editor runs on your laptop. Turn it on (or wake it up) and keep it plugged in —
+      this screen connects by itself as soon as it's back.</p>
+    <div class="bar"><i style="width:30%;animation:pulse 1.4s ease-in-out infinite alternate"></i></div>
+  </section>
+
+  <section class="card key" id="keyCard">
+    <b>Enter your PIN</b>
+    <p class="hint">The 6-digit PIN for your editor (shown on the laptop at localhost:8765/pair).
+      You only type it once on this phone.</p>
+    <input id="keyInput" class="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code"
+           placeholder="• • • • • •">
+    <button class="primary" id="keySave">Unlock</button>
+    <div class="err-box" id="pinErr"></div>
+  </section>
+
+  <section class="card" id="uploadCard" hidden>
+    <label class="pick" id="pick">
+      <input type="file" id="file" accept="video/*" multiple>
+      <div class="plus">+</div>
+      <b>Choose videos</b>
+      <small>One or several from your camera roll</small>
+    </label>
+
+    <div id="form" hidden>
+      <div class="chosen"><span class="fn" id="fn"></span><span class="sz" id="sz"></span></div>
+      <div class="label">Style</div>
+      <div class="chips" id="styles">
+        <button class="chip copy" data-v="copy" aria-pressed="false">＋ Copy a video</button>
+        <button class="chip" data-v="auto" aria-pressed="true">Auto</button>
+        <button class="chip" data-v="tiktok" aria-pressed="false">TikTok / Reels</button>
+        <button class="chip" data-v="ad" aria-pressed="false">UGC ad</button>
+        <button class="chip" data-v="testimonial" aria-pressed="false">Testimonial</button>
+      </div>
+      <div class="copybox" id="copybox" hidden>
+        <p class="hint" style="margin-top:0">Pick a video whose edit you want to copy — a viral TikTok, a competitor's ad.
+          Claude studies its hook, structure, cuts, zooms, captions and text, then recreates it with your clip.</p>
+        <label class="pick small" id="expick">
+          <input type="file" id="exfile" accept="video/*">
+          <b id="exlabel">Choose the example video</b>
+          <small id="exsub">Saved as a style you can reuse</small>
+        </label>
+        <input class="text" id="exname" placeholder="Name this style (optional), e.g. Frizz POV ad">
+      </div>
+      <div class="label">Notes for the editor (optional)</div>
+      <textarea id="notes" placeholder="e.g. keep it under 20s, hook about the price, product is called GlowDrops"></textarea>
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="caps" checked> Captions</label>
+        <label class="switch"><input type="checkbox" id="logos" checked> Logos</label>
+        <button class="ghost" id="cancel">Change video</button>
+      </div>
+      <button class="primary" id="go">Edit this video</button>
+      <div id="up" hidden>
+        <div class="bar"><i id="upbar"></i></div>
+        <div class="hint" id="uptext">Uploading… keep this screen open.</div>
+      </div>
+    </div>
+  </section>
+
+  <div id="jobs"></div>
+
+  <details class="card" id="setCard" hidden>
+    <summary><b>⚙️ Settings</b> <span class="hint">— notifications, defaults, captions, music, proof</span></summary>
+
+    <div class="setrow"><span>Ping me when an edit is ready</span><button class="ghost" id="notifyBtn">Turn on</button></div>
+    <div class="hint" id="notifyHint"></div>
+
+    <div class="label">Defaults for new videos</div>
+    <div class="setrow"><span>Style</span><select class="text" id="defStyle" style="width:auto;margin:0"></select></div>
+    <div class="setrow"><span>Captions</span><label class="switch"><input type="checkbox" id="setCaps"></label></div>
+    <div class="setrow"><span>Caption size</span>
+      <div class="seg" id="capSize"><button data-v="S">S</button><button data-v="M">M</button><button data-v="L">L</button></div></div>
+    <div class="setrow"><span>Caption position</span>
+      <div class="seg" id="capPos"><button data-v="0.55">Higher</button><button data-v="0.7">Middle</button><button data-v="0.8">Lower</button></div></div>
+    <div class="setrow"><span>Brand logos</span><label class="switch"><input type="checkbox" id="setLogos"></label></div>
+
+    <div class="label">Background music</div>
+    <div id="tracks"></div>
+    <div class="setrow"><span>Music volume</span><input type="range" id="musicVol" min="0.03" max="0.3" step="0.01" style="width:50%"></div>
+    <label class="pick small"><input type="file" id="musicFile" accept="audio/*,.mp3,.m4a,.wav,.aac">
+      <b id="musicLabel">Add a song</b><small>MP3 / M4A from your phone — only use music you have rights to</small></label>
+
+    <div class="label">Your proof screenshots</div>
+    <p class="hint" style="margin-top:0">Your own sales, views or reviews. The editor shows one when you talk about that result.</p>
+    <div id="proofs" class="logo-grid"></div>
+    <label class="pick small"><input type="file" id="proofFile" accept="image/*">
+      <b id="proofLabel">Choose a screenshot</b><small>From your camera roll</small></label>
+    <input class="text" id="proofName" placeholder="What it shows, e.g. $4,200 sales in October">
+    <button class="primary" id="proofAdd">Add screenshot</button>
+  </details>
+
+  <details class="card" id="logoCard" hidden>
+    <summary><b>Brand logos</b> <span class="hint">— pop up when you say the name</span></summary>
+    <p class="hint">Built in: <span id="builtin"></span>. Other brands you mention (like Drop Magic) are fetched
+      from their website automatically. Add your own here to make sure it's the right one:</p>
+    <div id="customLogos" class="logo-grid"></div>
+    <label class="pick small" id="logoPick">
+      <input type="file" id="logoFile" accept="image/*">
+      <b id="logoLabel">Choose a logo image</b><small>PNG with a transparent background looks best</small>
+    </label>
+    <input class="text" id="logoName" placeholder="Brand name, e.g. Drop Magic">
+    <input class="text" id="logoKw" placeholder="Also listen for (optional), e.g. dropmagic, drop magic ai">
+    <button class="primary" id="logoAdd">Add logo</button>
+  </details>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+  // ---- access key: from the link (#k= or ?k=) or remembered ----
+  // (#k= on the permanent Vercel link: the part after # never leaves the phone)
+  let key = new URLSearchParams(location.hash.slice(1)).get("k") || new URLSearchParams(location.search).get("k")
+            || store.get("k") || "";
+  if (key) store.set("k", key);
+  // (the #k= stays in the address bar on purpose: "Add to Home Screen" saves the current address, and an
+  //  iPhone home-screen app doesn't share Safari's storage - without it the installed app would forget you)
+
+  // ---- where the editor lives ----
+  // Opened from the laptop's own link: same place. Opened from the permanent Vercel link: ask Vercel
+  // for the laptop's current address (it changes when the laptop restarts).
+  const REMOTE = location.hostname.endsWith(".vercel.app");
+  let BASE = "";
+  async function findLaptop() {
+    if (!REMOTE) return true;
+    try {
+      const r = await fetch("/api/backend", { cache: "no-store" });
+      const { url } = await r.json();
+      if (!url) return false;
+      const ping = await fetch(url + "/api/styles", { headers: { "X-Key": key }, cache: "no-store" });
+      if (ping.status === 401) { BASE = url; return true; }  // reachable; key screen will handle it
+      if (!ping.ok) return false;
+      BASE = url;
+      return true;
+    } catch { return false; }
+  }
+  const api = (path, opts = {}) => fetch(BASE + path, { ...opts, headers: { ...(opts.headers || {}), "X-Key": key } });
+  const withKey = (path) => BASE + path + (path.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(key);
+
+  function showKeyScreen() { $("#keyCard").classList.add("show"); $("#uploadCard").hidden = true; }
+  async function unlock() {
+    const pin = $("#keyInput").value.replace(/\D/g, "");
+    if (pin.length !== 6) { $("#pinErr").textContent = "The PIN has 6 digits."; return; }
+    $("#keySave").disabled = true; $("#pinErr").textContent = "";
+    try {
+      if (REMOTE && !BASE && !(await findLaptop())) { $("#pinErr").textContent = "Your laptop is offline - turn it on and try again."; return; }
+      const r = await fetch(BASE + "/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify({ pin }) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) { $("#pinErr").textContent = data.detail || "Wrong PIN"; $("#keyInput").value = ""; return; }
+      key = data.key; store.set("k", key); boot();
+    } catch { $("#pinErr").textContent = "Couldn't reach your laptop - is it on?"; }
+    finally { $("#keySave").disabled = false; }
+  }
+  $("#keySave").onclick = unlock;
+  $("#keyInput").addEventListener("input", (e) => { if (e.target.value.replace(/\D/g, "").length === 6) unlock(); });
+
+  // ---- upload form ----
+  // style: "auto" | "tiktok" | "ad" | "testimonial" | "copy" (new example) | "s:<style job id>" (saved style)
+  let file = null, exfile = null, style = "auto";
+  const fmtMB = (b) => (b / 1048576).toFixed(b > 1048576 * 100 ? 0 : 1) + " MB";
+  let files = [];
+  $("#file").onchange = (e) => {
+    files = [...e.target.files]; file = files[0]; if (!file) return;
+    const size = files.reduce((a, f) => a + f.size, 0);
+    $("#fn").textContent = files.length > 1 ? `${files.length} videos` : file.name;
+    $("#sz").textContent = fmtMB(size);
+    if (files.length > 1) $("#go").textContent = `Edit all ${files.length} videos`;
+    $("#pick").hidden = true; $("#form").hidden = false;
+  };
+  $("#cancel").onclick = () => { file = null; files = []; $("#file").value = ""; $("#pick").hidden = false; $("#form").hidden = true; };
+  function pickStyle(v) {
+    style = v;
+    document.querySelectorAll("#styles .chip").forEach((c) => c.setAttribute("aria-pressed", c.dataset.v === v));
+    $("#copybox").hidden = v !== "copy";
+    $("#go").textContent = v === "copy" ? "Copy that edit onto my video" : v.startsWith("s:") ? "Edit in this style" : "Edit this video";
+  }
+  $("#styles").onclick = (e) => { const b = e.target.closest(".chip"); if (b) pickStyle(b.dataset.v); };
+  $("#exfile").onchange = (e) => {
+    exfile = e.target.files[0]; if (!exfile) return;
+    $("#exlabel").textContent = "Example: " + exfile.name; $("#exsub").textContent = fmtMB(exfile.size) + " · tap to change";
+    $("#expick").classList.add("chosen-ex");
+  };
+
+  async function loadStyles() {
+    try {
+      const res = await api("/api/styles"); if (!res.ok) return;
+      const saved = await res.json();
+      document.querySelectorAll("#styles .chip.saved").forEach((c) => c.remove());
+      const anchor = $("#styles .chip[data-v=auto]");
+      for (const s of saved) {
+        const b = document.createElement("button");
+        b.className = "chip saved"; b.dataset.v = "s:" + s.id; b.textContent = s.name;
+        b.setAttribute("aria-pressed", style === b.dataset.v);
+        anchor.before(b);
+      }
+    } catch {}
+  }
+
+  $("#go").onclick = () => {
+    if (!file) return;
+    if (style === "copy" && !exfile) { alert("Choose the example video you want to copy first."); return; }
+    startUpload().catch((e) => {
+      $("#go").disabled = false;
+      if (e.status === 401) return showKeyScreen();
+      $("#uptext").textContent = e.status ? "Upload failed: " + e.message
+        : "Upload failed — couldn't reach the laptop. Is it on, with the UGC Editor window open? (Tap the button to retry.)";
+    });
+  };
+
+  // Videos go up in 10 MB pieces (the public link caps one request at 100 MB). Each piece is retried,
+  // so a flaky connection or a short drop doesn't lose the whole upload.
+  const PIECE = 10 * 1024 * 1024;
+  class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+  function send(method, url, body, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(method, BASE + url); xhr.setRequestHeader("X-Key", key);
+      if (onProgress) xhr.upload.onprogress = (e) => onProgress(e.loaded);
+      xhr.onload = () => {
+        if (xhr.status < 300) { try { resolve(JSON.parse(xhr.responseText)); } catch { resolve({}); } return; }
+        let msg = xhr.responseText; try { msg = JSON.parse(msg).detail || msg; } catch {}
+        reject(new HttpError(xhr.status, msg));
+      };
+      xhr.onerror = () => reject(new HttpError(0, "network"));
+      xhr.ontimeout = () => reject(new HttpError(0, "timeout"));
+      xhr.timeout = 95000;
+      xhr.send(body);
+    });
+  }
+
+  async function retry(fn, tries = 5) {
+    for (let i = 1; ; i++) {
+      try { return await fn(); }
+      catch (e) {
+        if ((e.status && e.status < 500) || i >= tries) throw e;  // 4xx = real problem, don't hammer
+        $("#uptext").textContent = `Connection hiccup — retrying (${i}/${tries - 1})…`;
+        await new Promise((r) => setTimeout(r, 1500 * i));
+      }
+    }
+  }
+
+  async function uploadInPieces(f, sent, total) {
+    const meta = new FormData(); meta.append("name", f.name); meta.append("size", f.size);
+    const { id } = await retry(() => send("POST", "/api/uploads", meta));
+    for (let off = 0; off < f.size; off += PIECE) {
+      const piece = f.slice(off, Math.min(off + PIECE, f.size));
+      await retry(() => send("PUT", `/api/uploads/${id}?offset=${off}`, piece, (n) => showProgress(sent + off + n, total)));
+    }
+    return id;
+  }
+
+  function showProgress(done, total) {
+    const p = Math.min(99, Math.round((done / total) * 100));
+    $("#upbar").style.width = p + "%";
+    $("#uptext").textContent = `Uploading… ${p}% (${fmtMB(done)} of ${fmtMB(total)}) — keep this screen open.`;
+  }
+
+  async function startUpload() {
+    $("#go").disabled = true; $("#up").hidden = false; $("#upbar").style.width = "0";
+    const copying = style === "copy";
+    const total = files.reduce((a, f) => a + f.size, 0) + (copying ? exfile.size : 0);
+    let sent = 0, styleId = style.startsWith("s:") ? style.slice(2) : null;
+    // Batch: every clip gets the same style + notes. The example (if copying) is uploaded and
+    // analyzed once; the other clips reuse that style.
+    for (const [n, f] of files.entries()) {
+      const fd = new FormData();
+      fd.append("notes", $("#notes").value); fd.append("captions", $("#caps").checked ? "1" : "0");
+      fd.append("logos", $("#logos").checked ? "1" : "0");
+      if (copying && !styleId) {
+        fd.append("example_upload_id", await uploadInPieces(exfile, 0, total));
+        fd.append("example_name", $("#exname").value);
+        sent += exfile.size;
+      } else if (styleId) fd.append("style_id", styleId);
+      else fd.append("style", style);
+      if (files.length > 1) $("#uptext").textContent = `Uploading video ${n + 1} of ${files.length}…`;
+      fd.append("upload_id", await uploadInPieces(f, sent, total));
+      sent += f.size;
+      const created = await retry(() => send("POST", "/api/jobs", fd), 3);
+      const st = (Array.isArray(created) ? created : []).find((j) => j.kind === "style");
+      if (st) styleId = st.id;
+    }
+    $("#upbar").style.width = "100%";
+    $("#uptext").textContent = files.length > 1 ? `All ${files.length} uploaded — editing them one after another.` : "Uploaded. Starting the edit…";
+
+    $("#go").disabled = false; $("#up").hidden = true; $("#upbar").style.width = "0";
+    $("#notes").value = ""; $("#exname").value = ""; exfile = null; $("#exfile").value = "";
+    $("#exlabel").textContent = "Choose the example video"; $("#exsub").textContent = "Saved as a style you can reuse";
+    $("#expick").classList.remove("chosen-ex");
+    if (copying) pickStyle("auto");
+    $("#cancel").click(); window.scrollTo({ top: 0 }); refresh();
+  }
+
+  // ---- jobs list ----
+  const openRedo = new Set(); let lastJson = "";
+  const fmtT = (s) => (Math.round(s * 10) / 10).toFixed(1) + "s";
+
+  function styleCard(j) {
+    const rec = (j.result || {}).recipe || {};
+    const thumb = j.status === "done" ? `<div class="thumb" style="background-image:url('${withKey(`/api/jobs/${j.id}/poster`)}')"></div>`
+                                      : `<div class="thumb">${j.status === "error" ? "⚠️" : '<div class="spin"></div>'}</div>`;
+    let body = "";
+    if (j.status === "done") {
+      const a = rec.analysis || {};
+      body = `
+        <div class="stats">
+          <span class="pill">${fmtT(rec.length_s || a.duration || 0)} long</span>
+          ${a.shot_count > 1 ? `<span class="pill">cut every <b>${fmtT(a.avg_shot_s)}</b></span>` : ""}
+          ${(rec.pacing || {}).punch_in?.enabled ? `<span class="pill">punch-in <b>${rec.pacing.punch_in.amount}x</b></span>` : ""}
+          ${rec.captions?.enabled ? `<span class="pill">${esc(rec.captions.font)} · ${rec.captions.words}-word captions</span>` : ""}
+        </div>
+        ${(rec.structure || []).length ? `<div class="beats">${rec.structure.map((b) =>
+          `<div class="beat"><b>${esc(b.beat)} · ${fmtT(b.from)}</b>${esc(b.what)}</div>`).join("")}</div>` : ""}
+        ${(rec.summary || []).length ? `<ul class="sum">${rec.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+        ${(rec.cannot_copy || []).length ? `<div class="film">Film these yourself to match it fully:<ul>${rec.cannot_copy.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
+        <div class="actions">
+          <button class="primary" data-act="use" data-id="${j.id}">Use this style</button>
+          <button class="ghost" data-act="redo" data-id="${j.id}" title="Analyze again">↻</button>
+          <button class="ghost" data-act="del" data-id="${j.id}" aria-label="Delete">🗑</button>
+        </div>`;
+    } else if (j.status === "error") {
+      body = `<div class="err-box">${esc(j.error)}</div>
+        <div class="actions"><button class="primary" data-act="retry" data-id="${j.id}">Try again</button><span></span>
+        <button class="ghost" data-act="del" data-id="${j.id}" aria-label="Delete">🗑</button></div>`;
+    } else {
+      body = `<div class="bar"><i style="width:${Math.max(j.progress, 4)}%"></i></div>
+        <div class="hint">Studying hook, structure, cuts, zooms, captions and text…</div>`;
+    }
+    return `<section class="card" id="job-${j.id}">
+      <div class="job-top">${thumb}
+        <div class="job-meta"><span class="tag example">Example style</span><div class="fn">${esc(j.name)}</div>
+          <div class="st ${j.status === "done" ? "done" : j.status === "error" ? "error" : ""}">${esc(j.step)}</div></div>
+      </div>${body}</section>`;
+  }
+
+  function jobCard(j) {
+    if (j.kind === "style") return styleCard(j);
+    const r = j.result || {};
+    const status = j.status === "done" ? "done" : j.status === "error" ? "error" : "";
+    const thumb = j.status === "done" ? `<div class="thumb" style="background-image:url('${withKey(`/api/jobs/${j.id}/poster`)}')"></div>`
+                                      : `<div class="thumb">${j.status === "error" ? "⚠️" : '<div class="spin"></div>'}</div>`;
+    let body = "";
+    if (j.status === "done") {
+      body = `
+        <video controls playsinline preload="metadata" poster="${withKey(`/api/jobs/${j.id}/poster`)}" src="${withKey(`/api/jobs/${j.id}/video`)}"></video>
+        <div class="stats">
+          <span class="pill">${r.before}s → <b>${r.after}s</b></span>
+          ${r.copied ? `<span class="pill">Copied: <b>${esc(r.copied)}</b></span>` : ""}
+          ${r.hook ? `<span class="pill">Hook: <b>${esc(r.hook)}</b></span>` : ""}
+          ${r.speed > 1 ? `<span class="pill">sped up <b>${r.speed}x</b> to match</span>` : ""}
+          ${(r.images || []).length ? `<span class="pill"><b>${r.images.length}</b> pictures added</span>` : ""}
+          ${(r.logos || []).length ? `<span class="pill">logos: <b>${esc([...new Set(r.logos)].join(", "))}</b></span>` : ""}
+          ${r.checks ? `<span class="pill">✓ checked ${r.checks.renders}x${r.checks.clipped_words_fixed ? ` · ${r.checks.clipped_words_fixed} cut-off words fixed` : ""}${(r.checks.visual_fixes || []).length ? ` · ${r.checks.visual_fixes.length} layout fixes` : ""}</span>` : ""}
+        </div>
+        ${(r.summary || []).length ? `<ul class="sum">${r.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+        ${(r.cannot_copy || []).length ? `<div class="film">To match the example even closer, film:<ul>${r.cannot_copy.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
+        ${(r.hook_alternatives || []).length ? `<div class="alts">Other hooks: ${r.hook_alternatives.map((h) => `<b>“${esc(h)}”</b>`).join(" · ")}</div>` : ""}
+        <div class="actions">
+          <button class="primary" data-act="save" data-id="${j.id}">Save to phone</button>
+          <button class="ghost" data-act="redo" data-id="${j.id}" title="Edit again from scratch">↻</button>
+          <button class="ghost" data-act="del" data-id="${j.id}" aria-label="Delete">🗑</button>
+        </div>
+        <div class="chat">
+          <div class="label" style="margin-top:14px">Want something changed? Just say it</div>
+          <div class="chips quick">
+            ${["Make it shorter", "Bigger captions", "Faster pacing", "Captions higher", "No captions"].map((q) =>
+              `<button class="chip" data-act="quick" data-id="${j.id}" data-q="${q}">${q}</button>`).join("")}
+            ${(r.hook_alternatives || []).slice(0, 1).map((h) =>
+              `<button class="chip" data-act="quick" data-id="${j.id}" data-q="Use the hook “${esc(h)}”">Use hook “${esc(h)}”</button>`).join("")}
+          </div>
+          <div class="chat-row">
+            <input class="text" id="chat-${j.id}" placeholder="e.g. cut the part about shipping" enterkeyhint="send">
+            <button class="primary send" data-act="chat" data-id="${j.id}" aria-label="Send">➤</button>
+          </div>
+          <div class="hint">Only that change is made — everything else stays the same. You get a new version below.</div>
+        </div>`;
+    } else if (j.status === "error") {
+      body = `<div class="err-box">${esc(j.error)}</div>
+        <div class="actions"><button class="primary" data-act="retry" data-id="${j.id}">Try again</button><span></span>
+        <button class="ghost" data-act="del" data-id="${j.id}" aria-label="Delete">🗑</button></div>`;
+    } else {
+      body = `<div class="bar"><i style="width:${Math.max(j.progress, 4)}%"></i></div>
+        <div class="hint">You can close the app — it keeps working on the laptop.</div>`;
+    }
+    return `<section class="card" id="job-${j.id}">
+      <div class="job-top">${thumb}
+        <div class="job-meta"><div class="fn">${j.version ? `<span class="tag ver">v${j.version}</span> ` : ""}${esc(j.name)}</div>
+          <div class="st ${status}">${esc(j.step)}</div>
+          ${j.style_name && j.status !== "done" ? `<div class="hint">Copying “${esc(j.style_name)}”</div>` : ""}
+          ${j.notes ? `<div class="hint">“${esc(j.notes)}”</div>` : ""}</div>
+      </div>${body}</section>`;
+  }
+
+  let timer, knownStyles = null;
+  async function refresh() {
+    clearTimeout(timer);
+    try {
+      const res = await api("/api/jobs");
+      if (res.status === 401) return showKeyScreen();
+      const jobs = await res.json();
+      const doneStyles = jobs.filter((j) => j.kind === "style" && j.status === "done").map((j) => j.id).join();
+      if (doneStyles !== knownStyles) { knownStyles = doneStyles; loadStyles(); }
+      const json = JSON.stringify(jobs) + [...openRedo].join();
+      // Don't re-render while a video is playing or someone is typing.
+      const busy = [...document.querySelectorAll("#jobs video")].some((v) => !v.paused) ||
+                   document.activeElement?.closest?.("#jobs textarea, #jobs input");
+      if (json !== lastJson && !busy) {
+        lastJson = json;
+        $("#jobs").innerHTML = jobs.length ? jobs.map(jobCard).join("")
+          : `<div class="empty">Your edited videos will show up here.</div>`;
+      }
+      const active = jobs.some((j) => j.status === "queued" || j.status === "running");
+      timer = setTimeout(refresh, active ? 3000 : 15000);
+    } catch {
+      timer = setTimeout(refresh, 5000);
+    }
+  }
+
+  async function save(id, btn) {
+    const name = "ugc-edit-" + id + ".mp4";
+    btn.textContent = "Preparing…"; btn.disabled = true;
+    try {
+      if (navigator.canShare) {
+        const blob = await (await api(`/api/jobs/${id}/video`)).blob();
+        const f = new File([blob], name, { type: "video/mp4" });
+        if (navigator.canShare({ files: [f] })) {
+          await navigator.share({ files: [f] });   // iPhone: tap "Save Video" to put it in Photos
+          return;
+        }
+      }
+      location.href = withKey(`/api/jobs/${id}/video?dl=1`);
+    } catch (e) {
+      if (e.name !== "AbortError") location.href = withKey(`/api/jobs/${id}/video?dl=1`);
+    } finally { btn.textContent = "Save to phone"; btn.disabled = false; }
+  }
+
+  $("#jobs").onclick = async (e) => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const id = b.dataset.id, act = b.dataset.act;
+    if (act === "save") return save(id, b);
+    if (act === "use") {
+      await loadStyles(); pickStyle("s:" + id);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (!file) $("#file").click();
+      return;
+    }
+    if (act === "redo" && b.closest(".card").querySelector(".tag.example")) {  // style card: re-analyze
+      b.disabled = true; await api(`/api/jobs/${id}/redo`, { method: "POST", body: new FormData() });
+      lastJson = ""; return refresh();
+    }
+    if (act === "chat" || act === "quick") {  // chat fix: only the asked change, new version
+      const msg = act === "quick" ? b.dataset.q : $(`#chat-${id}`).value.trim();
+      if (!msg) { $(`#chat-${id}`).focus(); return; }
+      const fd = new FormData();
+      fd.append("notes", msg); fd.append("revise", "1");
+      b.disabled = true;
+      const r = await api(`/api/jobs/${id}/redo`, { method: "POST", body: fd });
+      if (!r.ok) { b.disabled = false; alert("Couldn't send that - is the laptop on?"); return; }
+      window.scrollTo({ top: 0, behavior: "smooth" }); lastJson = ""; return refresh();
+    }
+    if (act === "redo" || act === "retry") {
+      if (act === "redo" && !confirm("Edit this video again from scratch?")) return;
+      b.disabled = true;
+      await api(`/api/jobs/${id}/redo`, { method: "POST", body: new FormData() });
+      window.scrollTo({ top: 0, behavior: "smooth" }); lastJson = ""; return refresh();
+    }
+    if (act === "del" && confirm("Delete this edit? (Your original stays on the laptop.)")) {
+      const r = await api(`/api/jobs/${id}`, { method: "DELETE" });
+      if (!r.ok) alert((await r.json()).detail || "Couldn't delete");
+      lastJson = ""; refresh();
+    }
+  };
+
+  // ---- settings (stored on the laptop, used for every new edit) ----
+  let settings = null, defaultsApplied = false;
+  const segSet = (el, v) => el.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v) === String(v)));
+  async function loadSettings() {
+    try {
+      const r = await api("/api/settings"); if (!r.ok) return;
+      const data = await r.json(); settings = data.settings;
+      const saved = await (await api("/api/styles")).json().catch(() => []);
+      $("#defStyle").innerHTML = [["auto", "Auto"], ["tiktok", "TikTok / Reels"], ["ad", "UGC ad"], ["testimonial", "Testimonial"],
+        ...saved.map((s) => ["s:" + s.id, "📋 " + s.name])]
+        .map(([v, t]) => `<option value="${esc(v)}" ${v === settings.default_style ? "selected" : ""}>${esc(t)}</option>`).join("");
+      $("#setCaps").checked = settings.captions; $("#setLogos").checked = settings.logos;
+      segSet($("#capSize"), settings.caption_size);
+      const nearest = [0.55, 0.7, 0.8].reduce((a, b) => Math.abs(b - settings.caption_pos) < Math.abs(a - settings.caption_pos) ? b : a);
+      segSet($("#capPos"), nearest);
+      $("#musicVol").value = settings.music_vol;
+      $("#tracks").innerHTML = [["", "No music"], ...data.music.map((m) => [m, m])].map(([v, t]) => `<label class="track">
+        <input type="radio" name="track" value="${esc(v)}" ${(settings.music || "") === v ? "checked" : ""}><span>${esc(t)}</span>
+        ${v ? `<button data-delmusic="${esc(v)}" aria-label="Remove">✕</button>` : ""}</label>`).join("");
+      $("#proofs").innerHTML = data.proof.map((p) => `<div class="logo-item">
+        <img src="${withKey(`/api/proof/${encodeURIComponent(p.id)}/image`)}" alt="" style="object-fit:cover">
+        ${esc(p.label)}<button data-delproof="${esc(p.id)}" aria-label="Remove">✕</button></div>`).join("");
+      $("#setCard").hidden = false;
+      if (!defaultsApplied) {  // new uploads start from your saved defaults
+        defaultsApplied = true;
+        $("#caps").checked = settings.captions; $("#logos").checked = settings.logos;
+        if (document.querySelector(`#styles .chip[data-v="${CSS.escape(settings.default_style)}"]`)) pickStyle(settings.default_style);
+      }
+    } catch {}
+  }
+  async function saveSettings(change) {
+    const r = await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change) });
+    if (r.ok) { defaultsApplied = false; loadSettings(); }
+  }
+  $("#defStyle").onchange = (e) => saveSettings({ default_style: e.target.value });
+  $("#setCaps").onchange = (e) => saveSettings({ captions: e.target.checked });
+  $("#setLogos").onchange = (e) => saveSettings({ logos: e.target.checked });
+  $("#capSize").onclick = (e) => { const b = e.target.closest("button"); if (b) saveSettings({ caption_size: b.dataset.v }); };
+  $("#capPos").onclick = (e) => { const b = e.target.closest("button"); if (b) saveSettings({ caption_pos: +b.dataset.v }); };
+  $("#musicVol").onchange = (e) => saveSettings({ music_vol: +e.target.value });
+  $("#tracks").onchange = (e) => { if (e.target.name === "track") saveSettings({ music: e.target.value || null }); };
+  $("#tracks").onclick = async (e) => {
+    const b = e.target.closest("button[data-delmusic]"); if (!b) return;
+    e.preventDefault();
+    if (!confirm(`Remove ${b.dataset.delmusic}?`)) return;
+    await api(`/api/music/${encodeURIComponent(b.dataset.delmusic)}`, { method: "DELETE" }); loadSettings();
+  };
+  $("#musicFile").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    $("#musicLabel").textContent = "Uploading " + f.name + "…";
+    const fd = new FormData(); fd.append("file", f);
+    const r = await api("/api/music", { method: "POST", body: fd });
+    $("#musicLabel").textContent = "Add a song"; e.target.value = "";
+    if (!r.ok) return alert((await r.json()).detail || "Couldn't add that song");
+    await saveSettings({ music: f.name.replace(/[^\w.-]+/g, "_").slice(0, 60) });
+  };
+  let proofFile = null;
+  $("#proofFile").onchange = (e) => { proofFile = e.target.files[0]; if (proofFile) $("#proofLabel").textContent = "Screenshot: " + proofFile.name; };
+  $("#proofAdd").onclick = async () => {
+    if (!proofFile || !$("#proofName").value.trim()) { alert("Pick a screenshot and say what it shows."); return; }
+    const fd = new FormData(); fd.append("file", proofFile); fd.append("label", $("#proofName").value);
+    $("#proofAdd").disabled = true;
+    try {
+      const r = await api("/api/proof", { method: "POST", body: fd });
+      if (!r.ok) return alert((await r.json()).detail || "Couldn't add that screenshot");
+      proofFile = null; $("#proofFile").value = ""; $("#proofName").value = ""; $("#proofLabel").textContent = "Choose a screenshot";
+      loadSettings();
+    } finally { $("#proofAdd").disabled = false; }
+  };
+  $("#proofs").onclick = async (e) => {
+    const b = e.target.closest("button[data-delproof]"); if (!b || !confirm("Remove this screenshot?")) return;
+    await api(`/api/proof/${encodeURIComponent(b.dataset.delproof)}`, { method: "DELETE" }); loadSettings();
+  };
+
+  // ---- notifications ("your edit is ready") ----
+  const pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "refresh") refresh(); });
+  }
+  const b64u8 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
+  async function notifyState() {
+    if (!pushOK) {
+      $("#notifyBtn").hidden = true;
+      $("#notifyHint").textContent = /iPhone|iPad/.test(navigator.userAgent)
+        ? "On iPhone: add this app to your Home Screen first (Share → Add to Home Screen), then open it from there and turn this on."
+        : "This browser can't show notifications.";
+      return;
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    const on = sub && Notification.permission === "granted";
+    $("#notifyBtn").textContent = on ? "On ✓" : "Turn on";
+    $("#notifyHint").textContent = Notification.permission === "denied"
+      ? "Notifications are blocked for this app — allow them in your phone's settings." : "";
+    if (on) api("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+  }
+  $("#notifyBtn").onclick = async () => {
+    try {
+      if (await Notification.requestPermission() !== "granted") return notifyState();
+      const reg = await navigator.serviceWorker.ready;
+      const { key: vapid } = await (await api("/api/push/key")).json();
+      const sub = (await reg.pushManager.getSubscription()) ||
+        await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u8(vapid) });
+      const r = await api("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+      if (!r.ok) throw new Error("laptop said no");
+      notifyState();
+    } catch (e) { alert("Couldn't turn on notifications: " + e.message); }
+  };
+
+  $("#jobs").addEventListener("keydown", (e) => {  // Enter in a chat box = send
+    if (e.key === "Enter" && e.target.matches("input[id^=chat-]")) {
+      e.preventDefault();
+      e.target.closest(".chat").querySelector("button[data-act=chat]").click();
+    }
+  });
+
+  // ---- brand logos ----
+  let logoFile = null;
+  async function loadLogos() {
+    try {
+      const res = await api("/api/logos"); if (!res.ok) return;
+      const data = await res.json();
+      $("#builtin").textContent = data.builtin.join(", ");
+      $("#customLogos").innerHTML = data.custom.map((c) => `<div class="logo-item">
+        <img src="${withKey(`/api/logos/${encodeURIComponent(c.name)}/image`)}&v=${Date.now()}" alt="">
+        ${esc(c.name)}<button data-del="${esc(c.name)}" aria-label="Remove">✕</button></div>`).join("");
+      $("#logoCard").hidden = false;
+    } catch {}
+  }
+  $("#logoFile").onchange = (e) => {
+    logoFile = e.target.files[0];
+    if (logoFile) $("#logoLabel").textContent = "Logo: " + logoFile.name;
+  };
+  $("#logoAdd").onclick = async () => {
+    if (!logoFile || !$("#logoName").value.trim()) { alert("Pick an image and type the brand name."); return; }
+    const fd = new FormData();
+    fd.append("file", logoFile); fd.append("name", $("#logoName").value); fd.append("keywords", $("#logoKw").value);
+    $("#logoAdd").disabled = true;
+    try {
+      const r = await api("/api/logos", { method: "POST", body: fd });
+      if (!r.ok) { alert((await r.json()).detail || "Couldn't add that logo"); return; }
+      logoFile = null; $("#logoFile").value = ""; $("#logoName").value = ""; $("#logoKw").value = "";
+      $("#logoLabel").textContent = "Choose a logo image";
+      loadLogos();
+    } finally { $("#logoAdd").disabled = false; }
+  };
+  $("#customLogos").onclick = async (e) => {
+    const b = e.target.closest("button[data-del]"); if (!b || !confirm(`Remove the ${b.dataset.del} logo?`)) return;
+    await api(`/api/logos/${encodeURIComponent(b.dataset.del)}`, { method: "DELETE" }); loadLogos();
+  };
+
+  async function boot() {
+    if (!key) {
+      if (REMOTE) await findLaptop();  // so the PIN can be checked by the laptop
+      return showKeyScreen();
+    }
+    $("#keyCard").classList.remove("show");
+    if (!(await findLaptop())) {
+      $("#offline").hidden = false; $("#uploadCard").hidden = true;
+      setTimeout(boot, 8000);  // keep trying - it connects by itself once the laptop is back
+      return;
+    }
+    $("#offline").hidden = true; $("#uploadCard").hidden = false;
+    refresh(); loadLogos(); await loadStyles(); loadSettings(); notifyState().catch(() => {});
+  }
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) return;
+    if (REMOTE && !(await findLaptop())) return boot();  // laptop restarted? pick up its new address
+    refresh();
+  });
+  boot();
+})();
+</script>
+</body>
+</html>
