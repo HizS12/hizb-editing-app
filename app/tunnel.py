@@ -82,25 +82,59 @@ def status():
 METRICS = "127.0.0.1:{port}"
 
 
+def _public_ok(u):
+    """Is the link reachable the way a phone would reach it? Look the hostname up through public DNS
+    (DNS-over-HTTPS, so this laptop's own network/DNS can't fool us) and request it through that IP."""
+    import json
+    import urllib.request
+    host = u.removeprefix("https://")
+    answers = None
+    for doh in (f"https://dns.google/resolve?name={host}&type=A",
+                f"https://cloudflare-dns.com/dns-query?name={host}&type=A"):
+        try:
+            req = urllib.request.Request(doh, headers={"accept": "application/dns-json", "User-Agent": "ugc-editor"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                answers = [a["data"] for a in json.loads(r.read()).get("Answer", []) if a.get("type") == 1]
+            break
+        except Exception:
+            continue
+    if answers is None:
+        return None  # can't tell (our own internet is down) - don't count it either way
+    if not answers:
+        return False  # the link no longer exists
+    curl = shutil.which("curl") or shutil.which("curl.exe")
+    if not curl:
+        return True
+    p = subprocess.run([curl, "-s", "-o", os.devnull, "-w", "%{http_code}", "--max-time", "15",
+                        "--resolve", f"{host}:443:{answers[0]}", f"{u}/api/styles"],
+                       capture_output=True, text=True, creationflags=NO_WINDOW)
+    return p.stdout.strip() in ("200", "401")  # 401 = reached the app, just no key
+
+
 def _watchdog(port):
-    """cloudflared can stay alive after the laptop sleeps while its link is dead (Cloudflare drops
-    quick tunnels that go offline). Poll its /ready endpoint and restart it after ~90 s of not-ready;
-    the restart gets a new link, shown on the pairing page."""
+    """cloudflared can stay alive while its link is dead (after the laptop sleeps or changes network,
+    Cloudflare drops the quick tunnel - the process even keeps reporting 'ready'). So besides its
+    /ready endpoint, check the link from the outside every minute; 3 failures in a row -> restart it.
+    The restart gets a new link, which is reported to the Vercel app automatically."""
     import urllib.request
     bad = 0
     while True:
-        time.sleep(30)
-        p = _state.get("proc")
-        if not p or p.poll() is not None:
+        time.sleep(60)
+        p, u = _state.get("proc"), _state.get("url")
+        if not p or p.poll() is not None or not u or time.time() - _state.get("since", 0) < 90:
             continue
         try:
             with urllib.request.urlopen(f"http://{METRICS.format(port=port + 1)}/ready", timeout=5) as r:
                 ok = r.status == 200
         except Exception:
             ok = False
+        if ok:
+            ok = _public_ok(u)
+            if ok is None:
+                continue
         bad = 0 if ok else bad + 1
         if bad >= 3:
-            print("  Public link went down (laptop slept?) - restarting it…")
+            print("  Public link went dead (laptop slept or changed network?) - getting a new one…")
             _state["url"], bad = None, 0
             p.terminate()
 
@@ -120,7 +154,7 @@ def _run(exe, port):
             for line in p.stderr:
                 m = URL_RE.search(line)
                 if m and not _state["url"]:
-                    _state["url"], _state["error"] = m.group(0), None
+                    _state["url"], _state["error"], _state["since"] = m.group(0), None, time.time()
                     print(f"\n  Public link (any network): {m.group(0)}\n  Scan it from http://localhost:{port}/pair\n")
                     backoff = 5
             p.wait()
